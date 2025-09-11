@@ -34,8 +34,8 @@ struct DayPageView: View {
                         }
                         
                         // Drawing canvas
-                        CanvasView(drawing: $pageData.drawing, canvasViewModel: canvasViewModel)
-                            .padding(.leading, 70) // Space for time column
+                        CanvasView(canvasViewModel: canvasViewModel)
+                            //.padding(.leading, 70) // Space for time column
                     }
                     
                     

@@ -3,58 +3,79 @@ import Foundation
 import SwiftUI
 import Combine
 
+@MainActor // <-- 1. Mark the whole class to run on the Main Actor
 class JournalViewModel: ObservableObject {
     @Published var currentDate: Date = Date()
     @Published var isShowingTableOfContents: Bool = false
     @Published var currentPageData: PageData = PageData()
     @Published var nextPageData: PageData = PageData() // For spreads
     
-    private var cancellables = Set<AnyCancellable>()
+    // 2. No cancellables needed anymore
+    // private var cancellables = Set<AnyCancellable>()
     
     init() {
-        loadCurrentPage()
-        setupDateChangeListener()
+        // 3. REMOVED: Initializer is now lightweight. No blocking file I/O.
+        // loadCurrentPage()
+        // setupDateChangeListener()
     }
     
+    // 4. REMOVED: No longer using a Combine sink for date changes.
+    /*
     private func setupDateChangeListener() {
         $currentDate
             .sink { [weak self] newDate in
-                self?.loadCurrentPage()
+                self?.loadCurrentPage() // This was the old, blocking approach
             }
             .store(in: &cancellables)
     }
+    */
     
     // MARK: - Page Navigation
     func nextDay() {
-        guard let nextDate = Calendar.current.date(byAdding: .day, value: 1, to: currentDate) else { return }
-        saveCurrentPage()
-        currentDate = nextDate
-        HapticManager.shared.pageTurn()
+        // 5. Wrap the work in a non-blocking Task
+        Task {
+            await saveCurrentPage()
+            guard let nextDate = Calendar.current.date(byAdding: .day, value: 1, to: currentDate) else { return }
+            currentDate = nextDate
+            await loadCurrentPage() // Explicitly load after date change
+        }
+        HapticManager.shared.pageTurn() // Haptics can fire immediately
     }
     
     func previousDay() {
-        guard let prevDate = Calendar.current.date(byAdding: .day, value: -1, to: currentDate) else { return }
-        saveCurrentPage()
-        currentDate = prevDate
+        Task {
+            await saveCurrentPage()
+            guard let prevDate = Calendar.current.date(byAdding: .day, value: -1, to: currentDate) else { return }
+            currentDate = prevDate
+            await loadCurrentPage()
+        }
         HapticManager.shared.pageTurn()
     }
     
     func goToDate(_ date: Date) {
-        saveCurrentPage()
-        currentDate = date
-        isShowingTableOfContents = false
+        Task {
+            await saveCurrentPage()
+            currentDate = date
+            isShowingTableOfContents = false
+            await loadCurrentPage()
+        }
         HapticManager.shared.dateSelection()
     }
     
     func goToToday() {
-        saveCurrentPage()
-        currentDate = Date()
-        isShowingTableOfContents = false
+        Task {
+            await saveCurrentPage()
+            currentDate = Date()
+            isShowingTableOfContents = false
+            await loadCurrentPage()
+        }
     }
     
     func showTableOfContents() {
-        saveCurrentPage()
-        isShowingTableOfContents = true
+        Task {
+            await saveCurrentPage()
+            isShowingTableOfContents = true
+        }
     }
     
     func hideTableOfContents() {
@@ -62,28 +83,29 @@ class JournalViewModel: ObservableObject {
     }
     
     // MARK: - Data Management
-    private func loadCurrentPage() {
+    // 6. Make data management functions async
+    func loadCurrentPage() async {
         do {
-            try currentPageData.load(for: currentDate)
+            try await currentPageData.load(for: currentDate)
             // Load next day for spread view
             if let nextDate = Calendar.current.date(byAdding: .day, value: 1, to: currentDate) {
-                try nextPageData.load(for: nextDate)
+                try await nextPageData.load(for: nextDate)
             }
         } catch {
             print("Error loading page data: \(error)")
         }
     }
     
-    private func saveCurrentPage() {
+    private func saveCurrentPage() async {
         do {
-            try currentPageData.save()
-            try nextPageData.save()
+            try await currentPageData.save()
+            try await nextPageData.save()
         } catch {
             print("Error saving page data: \(error)")
         }
     }
     
-    // MARK: - Month Navigation Helpers
+    // MARK: - Month Navigation Helpers (No changes needed here)
     var isFirstDayOfMonth: Bool {
         Calendar.current.component(.day, from: currentDate) == 1
     }

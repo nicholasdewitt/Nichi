@@ -2,6 +2,7 @@
 import Foundation
 import PencilKit
 
+@MainActor
 class PageData: ObservableObject {
     @Published var drawing: PKDrawing
     @Published var entry: JournalEntry?
@@ -11,26 +12,37 @@ class PageData: ObservableObject {
         self.entry = entry
     }
     
-    func save() throws {
+    // MARK: - Async save/load
+    func save() async {
         guard let entry = entry else { return }
-        try PersistenceManager.shared.saveDrawing(drawing, for: entry.date)
-        try PersistenceManager.shared.saveJournalEntry(entry)
+        do {
+            try await PersistenceManager.shared.saveEntryAndDrawingAsync(entry, drawing: drawing)
+        } catch {
+            print("Error saving page data: \(error)")
+        }
     }
     
-    func load(for date: Date) throws {
-        if let existingDrawing = try PersistenceManager.shared.loadDrawing(for: date) {
-            self.drawing = existingDrawing
-        } else {
+    func load(for date: Date) async {
+        do {
+            if let existingDrawing = try await PersistenceManager.shared.loadDrawingAsync(for: date) {
+                self.drawing = existingDrawing
+            } else {
+                self.drawing = PKDrawing()
+            }
+            
+            if let existingEntry = try await PersistenceManager.shared.loadJournalEntryAsync(for: date) {
+                self.entry = existingEntry
+            } else {
+                self.entry = JournalEntry(date: date, drawing: nil, metadata: generateMetadata(for: date))
+            }
+        } catch {
+            print("Error loading page data: \(error)")
             self.drawing = PKDrawing()
-        }
-        
-        if let existingEntry = try PersistenceManager.shared.loadJournalEntry(for: date) {
-            self.entry = existingEntry
-        } else {
             self.entry = JournalEntry(date: date, drawing: nil, metadata: generateMetadata(for: date))
         }
     }
     
+    // MARK: - Metadata
     private func generateMetadata(for date: Date) -> JournalEntry.PageMetadata {
         let calendar = Calendar.current
         let formatter = DateFormatter()

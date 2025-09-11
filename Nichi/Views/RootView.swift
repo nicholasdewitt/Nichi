@@ -30,14 +30,14 @@ struct RootView: View {
             }
             
             // Toolbar overlay
-            VStack {
-                Spacer()
-                ToolbarView(
-                    journalViewModel: journalViewModel,
-                    canvasViewModel: canvasViewModel
-                )
-                .padding(.bottom, 20)
-            }
+//            VStack {
+//                Spacer()
+//                ToolbarView(
+//                    journalViewModel: journalViewModel,
+//                    canvasViewModel: canvasViewModel
+//                )
+//                .padding(.bottom, 20)
+//            }
         }
         .statusBarHidden()
     }

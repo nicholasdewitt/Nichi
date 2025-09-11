@@ -4,19 +4,22 @@ import PencilKit
 import SwiftUI
 
 class CanvasViewModel: ObservableObject {
-    @Published var drawing = PKDrawing()
-    @Published var selectedTool: PKInkingTool
-    @Published var isDrawing = false
+    // Current drawing state (not published)
+    var currentDrawing: PKDrawing? = PKDrawing()
+    
+    // Tool selection is still published so UI buttons (if any) can react
+    @Published var selectedTool: PKTool
     
     // Tool presets that feel analog
-    private let pencilTool = PKInkingTool(.pencil, color: .black, width: 2)
-    private let penTool = PKInkingTool(.pen, color: .black, width: 1.5)
+    private let pencilTool = PKInkingTool(.pencil, color: .black, width: 3)
+    private let penTool = PKInkingTool(.pen, color: .black, width: 2)
     private let markerTool = PKInkingTool(.marker, color: .blue, width: 8)
     
     init() {
         selectedTool = pencilTool
     }
     
+    // MARK: - Tool Selection
     func selectPencil() {
         selectedTool = pencilTool
         HapticManager.shared.toolSelection()
@@ -33,25 +36,26 @@ class CanvasViewModel: ObservableObject {
     }
     
     func clearCanvas() {
-        drawing = PKDrawing()
+        currentDrawing = PKDrawing()
         HapticManager.shared.longPress()
     }
     
-    // MARK: - Drawing State
+    // MARK: - Drawing State (not published)
+    // These can be useful if you later want analytics, logging, etc.
     func startDrawing() {
-        isDrawing = true
+        // no-op for now
     }
     
     func endDrawing() {
-        isDrawing = false
+        // no-op for now
     }
     
     // MARK: - Export/Import
-    func exportDrawing() -> Data {
-        return drawing.dataRepresentation()
+    func exportDrawing() -> Data? {
+        return currentDrawing?.dataRepresentation()
     }
     
     func importDrawing(from data: Data) throws {
-        drawing = try PKDrawing(data: data)
+        currentDrawing = try PKDrawing(data: data)
     }
 }

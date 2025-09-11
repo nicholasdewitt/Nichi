@@ -8,7 +8,7 @@ class PersistenceManager {
     
     private init() {}
     
-    // MARK: - Journal Entry Persistence
+    // MARK: - Sync API (still available if needed)
     func saveJournalEntry(_ entry: JournalEntry) throws {
         let url = journalFileURL(for: entry.date)
         let data = try JSONEncoder().encode(entry)
@@ -27,7 +27,6 @@ class PersistenceManager {
         try FileManager.default.removeItem(at: url)
     }
     
-    // MARK: - Drawing Persistence
     func saveDrawing(_ drawing: PKDrawing, for date: Date) throws {
         let url = drawingFileURL(for: date)
         let data = drawing.dataRepresentation()
@@ -46,7 +45,6 @@ class PersistenceManager {
         try FileManager.default.removeItem(at: url)
     }
     
-    // MARK: - Entry Existence Check
     func hasEntry(for date: Date) -> Bool {
         let url = journalFileURL(for: date)
         return FileManager.default.fileExists(atPath: url.path)
@@ -61,6 +59,45 @@ class PersistenceManager {
             let filename = url.deletingPathExtension().lastPathComponent
             return Date.from(storageString: filename)
         }.sorted()
+    }
+    
+    // MARK: - Async Wrappers
+    func loadJournalEntryAsync(for date: Date) async throws -> JournalEntry? {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    continuation.resume(returning: try self.loadJournalEntry(for: date))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+    
+    func loadDrawingAsync(for date: Date) async throws -> PKDrawing? {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    continuation.resume(returning: try self.loadDrawing(for: date))
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+    
+    func saveEntryAndDrawingAsync(_ entry: JournalEntry, drawing: PKDrawing) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                do {
+                    try self.saveJournalEntry(entry)
+                    try self.saveDrawing(drawing, for: entry.date)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
     }
     
     // MARK: - File URLs

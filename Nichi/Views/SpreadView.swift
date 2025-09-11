@@ -8,8 +8,7 @@ struct SpreadView: View {
     
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                // Book spine/binding background
+            ZStack(alignment: .topLeading) {
                 LinearGradient(
                     colors: [Color.brown.opacity(0.3), Color.brown.opacity(0.1)],
                     startPoint: .leading,
@@ -18,7 +17,6 @@ struct SpreadView: View {
                 .ignoresSafeArea()
                 
                 HStack(spacing: 0) {
-                    // Left page (current day)
                     DayPageView(
                         pageData: journalViewModel.currentPageData,
                         canvasViewModel: canvasViewModel,
@@ -26,12 +24,10 @@ struct SpreadView: View {
                     )
                     .frame(width: geometry.size.width / 2)
                     
-                    // Binding/spine
                     Rectangle()
                         .fill(Color.black.opacity(0.2))
                         .frame(width: 4)
                     
-                    // Right page (next day)
                     DayPageView(
                         pageData: journalViewModel.nextPageData,
                         canvasViewModel: canvasViewModel,
@@ -50,8 +46,13 @@ struct SpreadView: View {
                         }
                 )
                 .animation(.spring(response: 0.6, dampingFraction: 0.8), value: spreadOffset)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 40)
+                //.padding(.horizontal, 20)
+                //.padding(.vertical, 40)
+                
+                // Toolbar buttons in top-left
+                toolbarButtons
+                    .padding(.top, 10)
+                    .padding(.leading, 20)
             }
         }
     }
@@ -60,12 +61,10 @@ struct SpreadView: View {
         let threshold: CGFloat = geometry.size.width * 0.2
         
         if translation.width > threshold {
-            // Swipe right - go back two days (previous spread)
             journalViewModel.previousDay()
             journalViewModel.previousDay()
             animateSpreadTurn(direction: 1, geometry: geometry)
         } else if translation.width < -threshold {
-            // Swipe left - go forward two days (next spread)
             journalViewModel.nextDay()
             journalViewModel.nextDay()
             animateSpreadTurn(direction: -1, geometry: geometry)
@@ -79,5 +78,37 @@ struct SpreadView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             spreadOffset = 0
         }
+    }
+    
+    // MARK: - Toolbar Buttons
+    private var toolbarButtons: some View {
+        HStack(spacing: 16) {
+            Button(action: journalViewModel.previousDay) {
+                Image(systemName: "chevron.left")
+            }
+            Button(action: journalViewModel.showTableOfContents) {
+                Image(systemName: "book.closed")
+            }
+            Button(action: journalViewModel.goToToday) {
+                Image(systemName: "calendar")
+            }
+            Button(action: canvasViewModel.selectPencil) {
+                Image(systemName: "pencil")
+            }
+            Button(action: canvasViewModel.selectPen) {
+                Image(systemName: "pencil.tip")
+            }
+            Button(action: canvasViewModel.selectMarker) {
+                Image(systemName: "highlighter")
+            }
+            Button(action: canvasViewModel.clearCanvas) {
+                Image(systemName: "trash")
+            }
+            Button(action: journalViewModel.nextDay) {
+                Image(systemName: "chevron.right")
+            }
+        }
+        .foregroundColor(.sepia)
+        .font(.system(size: 16, weight: .medium))
     }
 }
